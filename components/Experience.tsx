@@ -14,6 +14,11 @@ export const Experience: React.FC = () => {
   const [isMouseExploding, setIsMouseExploding] = useState(false);
   const isRightClickDown = useRef(false);
 
+  // Touch Control States
+  const touchStartRef = useRef<{ id: number; x: number; y: number }[]>([]);
+  const touchDistRef = useRef<number | null>(null);
+  const touchCenterRef = useRef<{ x: number; y: number } | null>(null);
+
   const [photos, setPhotos] = useState<string[]>([]);
   const [showSettings, setShowSettings] = useState(false);
   const [featuredPhoto, setFeaturedPhoto] = useState<string | null>(null);
@@ -63,6 +68,74 @@ export const Experience: React.FC = () => {
     e.preventDefault();
   };
 
+  // Touch Handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+
+      // Store initial distance for zoom
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      touchDistRef.current = Math.hypot(dx, dy);
+
+      // Store initial center for rotation
+      touchCenterRef.current = {
+        x: (t1.clientX + t2.clientX) / 2,
+        y: (t1.clientY + t2.clientY) / 2
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && touchDistRef.current !== null && touchCenterRef.current !== null) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+
+      // 1. Zoom Logic (Pinch)
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      const newDist = Math.hypot(dx, dy);
+
+      const scaleFactor = 0.05; // Sensitivity
+      const distDelta = touchDistRef.current - newDist; // Positive = Pinch In (Zoom Out behavior?), actually:
+      // dist decreases -> pinch in -> expected to zoom out (increase Z)?
+      // dist increases -> spread out -> expected to zoom in (decrease Z)?
+      // Let's align with Wheel:
+      // Wheel Down (+deltaY) -> Zoom Out (Increase Z)
+      // Pinch In (newDist < oldDist) -> Zoom Out (Increase Z)?
+      // Usually spread = zoom in (view gets closer), pinch = zoom out (view gets farther)
+
+      setCameraZoom((prev) => {
+        // If distDelta > 0 (Pinch In), we add to Zoom (Increase Z = Move Away)
+        // If distDelta < 0 (Spread Out), we subtract from Zoom (Decrease Z = Move Closer)
+        const newZoom = prev + distDelta * scaleFactor;
+        return Math.max(5, Math.min(newZoom, 100));
+      });
+
+      touchDistRef.current = newDist; // Update for continuous delta
+
+      // 2. Rotation Logic (Two-Finger Drag)
+      const newCenterX = (t1.clientX + t2.clientX) / 2;
+      const newCenterY = (t1.clientY + t2.clientY) / 2;
+
+      const moveX = newCenterX - touchCenterRef.current.x;
+      const moveY = newCenterY - touchCenterRef.current.y;
+
+      setMouseRotation(prev => ({
+        x: prev.x + moveX * 0.005,
+        y: Math.max(-1, Math.min(1, prev.y + moveY * 0.005))
+      }));
+
+      touchCenterRef.current = { x: newCenterX, y: newCenterY };
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchDistRef.current = null;
+    touchCenterRef.current = null;
+  };
+
   // File Upload Handler
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files.length > 0) {
@@ -107,6 +180,9 @@ export const Experience: React.FC = () => {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseUp}
       onContextMenu={handleContextMenu}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
       <audio
         ref={audioRef}
