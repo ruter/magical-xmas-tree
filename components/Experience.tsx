@@ -184,11 +184,6 @@ export const Experience: React.FC = () => {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      <audio
-        ref={audioRef}
-        loop
-        src="https://cdn.pixabay.com/download/audio/2022/01/07/audio_00632d431d.mp3?filename=we-wish-you-a-merry-christmas-128994.mp3"
-      />
 
       {/* 3D Scene */}
       <div className="absolute inset-0 z-0">
